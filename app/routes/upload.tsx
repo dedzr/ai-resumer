@@ -1,11 +1,14 @@
-import { useState } from "react";
-import { resume } from "react-dom/server";
+import { useEffect, useState } from "react";
+
 import FileUploader from "~/components/FileUploader";
 import NavBar from "~/components/NavBar";
 import { convertPdfToImage } from "~/lib/pdf2img";
 import { usePuterStore } from "~/lib/puter";
 import { generateUUID } from "~/lib/utils";
 import { prepareInstructions } from "../../constants";
+import { useNavigate } from "react-router";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import type { NavigateFunction } from "react-router";
 
 export const meta = () => {
     return [
@@ -16,10 +19,29 @@ export const meta = () => {
 
 const Upload = () => {
     const [file, setFile] = useState<File | null>(null);
-    const [isProcessing, setIsProcessing] = useState(false);
+
     const [statusText, setStatusText] = useState("");
 
+    const { auth } = usePuterStore();
+    const navigator = useNavigate();
+
     const { fs, kv, ai } = usePuterStore();
+
+    const client = useQueryClient();
+
+    const { mutate, isPending } = useMutation({
+        mutationFn: handleAnalyze,
+        onSuccess: (data) => {
+            client.invalidateQueries({ queryKey: ["resumes"] });
+            navigator(`/resume/${data?.id}`);
+        },
+    });
+
+    useEffect(() => {
+        if (!auth.isAuthenticated) {
+            navigator("/auth?next=/upload");
+        }
+    }, [auth.isAuthenticated]);
 
     function handleFileChange(file: File | null) {
         setFile(file);
@@ -33,9 +55,7 @@ const Upload = () => {
         companyName: string;
         jobTitle: string;
         jobDescription: string;
-        file: File;
     }) {
-        setIsProcessing(true);
         setStatusText("Processing your resume...");
 
         if (!file) return;
@@ -51,7 +71,8 @@ const Upload = () => {
 
         const imageFile = await convertPdfToImage(file);
 
-        if (!imageFile) {
+        if (!imageFile.file) {
+            console.log(imageFile);
             setStatusText(
                 "Failed to convert resume to image. Please try again.",
             );
@@ -60,7 +81,7 @@ const Upload = () => {
 
         setStatusText("Uploading the image..");
 
-        const imageUpload = await fs.upload([imageFile.file!]);
+        const imageUpload = await fs.upload([imageFile.file]);
 
         if (!imageUpload) {
             setStatusText("Failed to upload image. Please try again.");
@@ -104,6 +125,8 @@ const Upload = () => {
         await kv.set(`resume:${uuid}`, JSON.stringify(data));
 
         setStatusText("Analysis Complete");
+
+        return { id: uuid };
     }
 
     function handleSubmit(e: React.SubmitEvent<HTMLFormElement>) {
@@ -120,11 +143,10 @@ const Upload = () => {
 
         if (!file) return;
 
-        handleAnalyze({
+        mutate({
             companyName: company_name,
             jobTitle: job_title,
             jobDescription: job_description,
-            file,
         });
     }
     return (
@@ -133,7 +155,7 @@ const Upload = () => {
             <section className="main-section">
                 <div className="page-heading">
                     <h1>Smart Feedback for your dream job</h1>
-                    {isProcessing ? (
+                    {isPending ? (
                         <>
                             <h2>{statusText}</h2>
                             <img
@@ -149,7 +171,7 @@ const Upload = () => {
                         </h2>
                     )}
 
-                    {!isProcessing && (
+                    {!isPending && (
                         <form
                             onSubmit={handleSubmit}
                             id="upload-form"
