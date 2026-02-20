@@ -4,7 +4,7 @@ import type { Route } from "./+types/home";
 import ResumeCard from "~/components/ResumeCard";
 import { useEffect, useState } from "react";
 import { usePuterStore } from "~/lib/puter";
-import { useNavigate } from "react-router";
+import { Link, useNavigate } from "react-router";
 import { useQuery } from "@tanstack/react-query";
 
 export function meta({}: Route.MetaArgs) {
@@ -51,10 +51,16 @@ export default function Home() {
                 <div className="page-heading">
                     <h1>Track Your Application & Resume Ratings</h1>
 
-                    {isLoading ? (
-                        <h2>
-                            No Resumes found. Upload a resume to get started.
-                        </h2>
+                    {!isLoading && resumes?.length === 0 ? (
+                        <>
+                            <h2>
+                                No Resumes found. Upload a resume to get
+                                started.
+                            </h2>
+                            <Link className="primary-button w-fit" to="/upload">
+                                Upload Resume
+                            </Link>
+                        </>
                     ) : (
                         <h2>
                             Review your submissions and check AI-powered

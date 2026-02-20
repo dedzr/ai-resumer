@@ -61,8 +61,8 @@ const FileUploader = ({ handleFileChange, file }: FileUploaderProps) => {
                                 }}
                             >
                                 <img
-                                    className="size-10"
-                                    src="icons/back.svg"
+                                    className="size-6"
+                                    src="icons/cross.svg"
                                     alt="cross icon"
                                 />
                             </button>
